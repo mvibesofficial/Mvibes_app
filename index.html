@@ -1,64 +1,254 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="rw">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MVIBES</title>
+<title>M.vibes</title>
 
 <style>
-body {
-  margin: 0;
-  background: #101020;
-  color: white;
-  font-family: Arial;
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:#101020;
+ color:white;
+ font-family:Arial,sans-serif;
 }
-header {
-  background: #17172b;
-  padding: 20px;
-  text-align: center;
-  color: #a78bfa;
-  font-size: 28px;
-  font-weight: bold;
+header{
+ background:#17172b;
+ padding:18px;
+ text-align:center;
+ color:#a78bfa;
+ font-size:27px;
+ font-weight:bold;
+ position:sticky;
+ top:0;
 }
-.container {
-  padding: 20px;
+nav{
+ display:flex;
+ justify-content:space-around;
+ background:#202036;
+ padding:15px 5px;
 }
-.post {
-  background: #22223a;
-  padding: 15px;
-  border-radius: 12px;
-  margin-top: 20px;
+nav button{
+ background:none;
+ color:white;
+ border:0;
+ font-size:15px;
 }
-button {
-  background: #8b5cf6;
-  color: white;
-  border: none;
-  padding: 12px;
-  border-radius: 8px;
+.container{
+ padding:15px;
+ max-width:600px;
+ margin:auto;
+}
+.card{
+ background:#22223a;
+ padding:15px;
+ border-radius:14px;
+ margin:15px 0;
+}
+input,textarea{
+ width:100%;
+ padding:12px;
+ margin:8px 0;
+ border-radius:8px;
+ border:0;
+}
+button{
+ cursor:pointer;
+}
+.upload{
+ background:#8b5cf6;
+ color:white;
+ padding:13px;
+ border:0;
+ border-radius:9px;
+ width:100%;
+ font-size:16px;
+}
+.post-media{
+ width:100%;
+ max-height:450px;
+ object-fit:contain;
+ margin-top:12px;
+ border-radius:10px;
+}
+.actions{
+ display:flex;
+ gap:20px;
+ margin-top:15px;
+}
+.actions button{
+ background:#343450;
+ color:white;
+ padding:10px;
+ border:0;
+ border-radius:8px;
+}
+.small{
+ color:#aaa;
+ font-size:13px;
+}
+footer{
+ text-align:center;
+ padding:25px;
+ color:#aaa;
 }
 </style>
 </head>
 
 <body>
-<header>MVIBES 🚀</header>
+
+<header>🚀 M.vibes</header>
+
+<nav>
+<button onclick="home()">🏠 Home</button>
+<button onclick="showUpload()">➕ Upload</button>
+<button onclick="showCommunity()">🔥 Community</button>
+</nav>
 
 <div class="container">
-<h2>Welcome to MVIBES</h2>
+
+<section id="home">
+<div class="card">
+<h2>Welcome to M.vibes</h2>
 <p>Connect. Share. Enjoy.</p>
-
-<div class="post">
-<h3>🎬 Share your moments</h3>
-<input type="file" accept="video/*">
-<br><br>
-<button onclick="alert('Welcome to MVIBES!')">
-Get Started
-</button>
-</div>
-
-<div class="post">
-<h3>🔥 MVIBES Community</h3>
 <p>Your world. Your videos. Your vibes.</p>
 </div>
+
+<div id="feed"></div>
+</section>
+
+<section id="upload" style="display:none">
+<div class="card">
+<h2>📸 Share your moments</h2>
+
+<input id="username"
+placeholder="Your username">
+
+<input id="media"
+type="file"
+accept="image/*,video/*">
+
+<textarea id="caption"
+placeholder="Write something..."></textarea>
+
+<button class="upload"
+onclick="publish()">
+Publish 🚀
+</button>
+
 </div>
+</section>
+
+<section id="community" style="display:none">
+<div class="card">
+<h2>🔥 M.vibes Community</h2>
+<p>Welcome to our community!</p>
+<p>Share your creativity and connect with others.</p>
+</div>
+</section>
+
+</div>
+
+<footer>
+© 2026 M.vibes — Connect. Share. Enjoy.
+</footer>
+
+<script>
+function home(){
+ show("home");
+}
+
+function showUpload(){
+ show("upload");
+}
+
+function showCommunity(){
+ show("community");
+}
+
+function show(id){
+ document.getElementById("home").style.display="none";
+ document.getElementById("upload").style.display="none";
+ document.getElementById("community").style.display="none";
+ document.getElementById(id).style.display="block";
+}
+
+function publish(){
+ const file=document.getElementById("media").files[0];
+ const caption=document.getElementById("caption").value;
+ const username=document.getElementById("username").value || "M.vibes User";
+
+ if(!file){
+ alert("Please select a photo or video!");
+ return;
+ }
+
+ const url=URL.createObjectURL(file);
+ const isVideo=file.type.startsWith("video");
+
+ const post=document.createElement("div");
+ post.className="card";
+
+ const media=document.createElement(isVideo?"video":"img");
+ media.src=url;
+ media.className="post-media";
+
+ if(isVideo){
+ media.controls=true;
+ }
+
+ const name=document.createElement("h3");
+ name.textContent="👤 "+username;
+
+ const text=document.createElement("p");
+ text.textContent=caption;
+
+ const actions=document.createElement("div");
+ actions.className="actions";
+
+ const like=document.createElement("button");
+ like.textContent="❤️ 0 Likes";
+
+ let count=0;
+
+ like.onclick=function(){
+ count++;
+ like.textContent="❤️ "+count+" Likes";
+ };
+
+ const comment=document.createElement("input");
+ comment.placeholder="Write a comment...";
+
+ const send=document.createElement("button");
+ send.textContent="Send";
+
+ send.onclick=function(){
+ if(comment.value.trim()){
+ const message=document.createElement("p");
+ message.textContent="💬 "+comment.value;
+ post.appendChild(message);
+ comment.value="";
+ }
+ };
+
+ actions.appendChild(like);
+ actions.appendChild(send);
+
+ post.appendChild(name);
+ post.appendChild(text);
+ post.appendChild(media);
+ post.appendChild(actions);
+ post.appendChild(comment);
+
+ document.getElementById("feed").prepend(post);
+
+ document.getElementById("media").value="";
+ document.getElementById("caption").value="";
+
+ show("home");
+}
+</script>
+
 </body>
 </html>
