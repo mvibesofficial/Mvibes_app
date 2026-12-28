@@ -4,28 +4,37 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M.vibes</title>
+
 <style>
-body{margin:0;background:#101020;color:white;font-family:Arial}
-header{text-align:center;padding:20px;color:#a78bfa;font-size:28px}
-nav{display:flex;justify-content:space-around;background:#202036;padding:15px}
-button{cursor:pointer;border:0;border-radius:8px;padding:10px}
-nav button{background:none;color:white}
+*{box-sizing:border-box}
+body{margin:0;background:#101020;color:white;font-family:Arial,sans-serif}
+header{padding:20px;text-align:center;background:#17172b;color:#a78bfa;font-size:28px;font-weight:bold}
+nav{display:flex;justify-content:space-around;background:#202036;padding:12px 4px;gap:4px}
+button{cursor:pointer;border:0;border-radius:8px;padding:12px;background:#8b5cf6;color:white}
+button:disabled{opacity:.5}
+nav button{background:none;padding:10px 4px;font-size:14px}
 main{max-width:600px;margin:auto;padding:15px}
 .card{background:#22223a;padding:15px;border-radius:14px;margin-bottom:15px}
-input,textarea{width:100%;box-sizing:border-box;padding:12px;margin:8px 0}
-.primary{background:#8b5cf6;color:white;width:100%}
-.media{width:100%;max-height:450px;object-fit:contain}
-.actions{display:flex;gap:10px;margin-top:12px}
+input,textarea{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:0;font:inherit}
+textarea{min-height:80px}
+.media{width:100%;max-height:500px;object-fit:contain;border-radius:10px;background:#101020}
+.actions{display:flex;gap:10px;margin:12px 0}
+.secondary{background:#343450}
+#status{padding:8px;text-align:center;font-size:13px}
+.muted{color:#bbb;font-size:14px}
+footer{text-align:center;padding:25px;color:#aaa}
 </style>
 </head>
-<body>
 
+<body>
 <header>🚀 M.vibes</header>
+<div id="status">Turimo gufungura M.vibes...</div>
+
 <nav>
-<button onclick="show('home')">🏠 Home</button>
-<button onclick="show('upload')">➕ Upload</button>
-<button onclick="show('community')">🔥 Community</button>
-<button onclick="show('profile')">👤 Profile</button>
+<button data-page="home">🏠 Home</button>
+<button data-page="upload">➕ Upload</button>
+<button data-page="community">🔥 Community</button>
+<button data-page="profile">👤 Profile</button>
 </nav>
 
 <main>
@@ -34,230 +43,468 @@ input,textarea{width:100%;box-sizing:border-box;padding:12px;margin:8px 0}
 <h2>Welcome to M.vibes</h2>
 <p>Connect. Share. Enjoy.</p>
 </div>
+<button id="refresh" class="secondary">Ongera urebe posts</button>
 <div id="feed"></div>
 </section>
 
 <section id="upload" hidden>
 <div class="card">
-<h2>Shyiraho ifoto cyangwa video</h2>
-<input id="username" placeholder="Izina ryawe">
+<h2>📸 Shyiraho ifoto cyangwa video</h2>
 <input id="media" type="file" accept="image/*,video/*">
 <textarea id="caption" placeholder="Andika ubutumwa"></textarea>
-<button id="publish" class="primary">Publish 🚀</button>
-<p id="status"></p>
+<button id="publish">Publish 🚀</button>
+<p id="uploadStatus"></p>
 </div>
 </section>
 
 <section id="community" hidden>
 <div class="card">
-<h2>🔥 Community</h2>
+<h2>🔥 M.vibes Community</h2>
 <p>Sangira ibihangano byawe n'abandi.</p>
 </div>
 </section>
 
 <section id="profile" hidden>
-<div class="card">
-<h2>👤 Profile</h2>
-<p id="profileName"></p>
-<p id="postCount"></p>
-<input id="newName" placeholder="Izina rya profile">
-<button class="primary" onclick="saveProfile()">Bika izina</button>
+<div class="card" id="auth">
+<h2>Injira cyangwa wiyandikishe</h2>
+<input id="email" type="email" placeholder="Email">
+<input id="password" type="password" placeholder="Password (byibuze 6)">
+<button id="signup">Iyandikishe</button>
+<button id="login">Injira</button>
+<p id="authStatus"></p>
+</div>
+
+<div class="card" id="account" hidden>
+<h2>👤 My Profile</h2>
+<p id="identity"></p>
+<button id="logout">Sohoka</button>
 </div>
 </section>
 </main>
 
+<footer>© 2026 M.vibes</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <script>
-let db;
-let urls=[];
-let username=localStorage.getItem('mvibes_name')||'M.vibes User';
+'use strict';
 
-document.getElementById('username').value=username;
-document.getElementById('profileName').textContent=username;
+const SUPABASE_URL =
+'https://lkwesfmwzmdukeneogzo.supabase.co';
 
-function show(id){
- document.querySelectorAll('section').forEach(s=>s.hidden=true);
- document.getElementById(id).hidden=false;
+const SUPABASE_KEY =
+'sb_publishable_MlDVZS8XSLhkB2ZCINQSew_YnKzRoTW';
+
+const BUCKET='Mvibes_media';
+
+const $=id=>document.getElementById(id);
+
+let db=null;
+let user=null;
+
+function status(message){
+ $('status').textContent=message;
 }
 
-function saveProfile(){
- let name=document.getElementById('newName').value.trim();
- if(!name)return alert('Andika izina.');
- username=name;
- localStorage.setItem('mvibes_name',name);
- document.getElementById('profileName').textContent=name;
- document.getElementById('username').value=name;
- loadFeed();
-}
-
-function openDB(){
- return new Promise((resolve,reject)=>{
-  let req=indexedDB.open('MvibesDB',1);
-  req.onupgradeneeded=()=>{
-   if(!req.result.objectStoreNames.contains('posts')){
-    req.result.createObjectStore('posts',{keyPath:'id'});
-   }
-  };
-  req.onsuccess=()=>resolve(req.result);
-  req.onerror=()=>reject(req.error);
+function page(id){
+ document.querySelectorAll('main section')
+ .forEach(section=>{
+  section.hidden=section.id!==id;
  });
 }
 
-function savePost(post){
- return new Promise((resolve,reject)=>{
-  let tx=db.transaction('posts','readwrite');
-  tx.objectStore('posts').put(post);
-  tx.oncomplete=()=>resolve();
-  tx.onerror=()=>reject(tx.error);
- });
+document.querySelectorAll('[data-page]')
+.forEach(button=>{
+ button.onclick=()=>page(button.dataset.page);
+});
+
+function element(tag,text){
+ const item=document.createElement(tag);
+ if(text!==undefined)item.textContent=text;
+ return item;
 }
 
-function getPosts(){
- return new Promise((resolve,reject)=>{
-  let tx=db.transaction('posts','readonly');
-  let req=tx.objectStore('posts').getAll();
-  req.onsuccess=()=>resolve(req.result);
-  req.onerror=()=>reject(req.error);
- });
+function button(label,handler){
+ const item=element('button',label);
+ item.onclick=handler;
+ return item;
 }
 
-async function publish(){
- let file=document.getElementById('media').files[0];
- if(!file)return alert('Hitamo ifoto cyangwa video.');
+function showError(id,error){
+ $(id).textContent=error?.message||String(error);
+}
 
- let post={
-  id:Date.now(),
-  username:document.getElementById('username').value.trim()||username,
-  caption:document.getElementById('caption').value,
-  media:file,
-  type:file.type,
-  likes:0,
-  liked:false,
-  comments:[]
- };
+function requireLogin(){
+ if(user)return true;
+ page('profile');
+ $('authStatus').textContent=
+ 'Banza ukore konti cyangwa winjire.';
+ return false;
+}
+
+async function refreshUser(){
+ const {data,error}=await db.auth.getUser();
+
+ if(error && error.name!=='AuthSessionMissingError'){
+  throw error;
+ }
+
+ user=data?.user||null;
+
+ $('auth').hidden=!!user;
+ $('account').hidden=!user;
+ $('identity').textContent=user?.email||'';
+}
+
+$('signup').onclick=async function(){
+ const b=this;
+ b.disabled=true;
 
  try{
-  await savePost(post);
-  document.getElementById('media').value='';
-  document.getElementById('caption').value='';
-  await loadFeed();
-  show('home');
- }catch(e){
-  document.getElementById('status').textContent='Kubika byanze.';
- }
-}
-
-function createPost(post){
- let card=document.createElement('div');
- card.className='card';
-
- let name=document.createElement('h3');
- name.textContent=post.username;
-
- let text=document.createElement('p');
- text.textContent=post.caption;
-
- let media=document.createElement(
-  post.type.startsWith('video/')?'video':'img'
- );
- let url=URL.createObjectURL(post.media);
- urls.push(url);
- media.src=url;
- media.className='media';
- if(post.type.startsWith('video/')){
-  media.controls=true;
-  media.playsInline=true;
- }
-
- let actions=document.createElement('div');
- actions.className='actions';
-
- let like=document.createElement('button');
- function updateLike(){
-  like.textContent=(post.liked?'💜 ':'❤️ ')+post.likes;
- }
- updateLike();
-
- like.onclick=async()=>{
-  let oldLikes=post.likes;
-  let oldLiked=post.liked;
-  post.liked=!post.liked;
-  post.likes+=post.liked?1:-1;
-  updateLike();
-  try{await savePost(post);}
-  catch(e){
-   post.likes=oldLikes;
-   post.liked=oldLiked;
-   updateLike();
-  }
- };
-
- let comment=document.createElement('input');
- comment.placeholder='Andika comment';
-
- let send=document.createElement('button');
- send.textContent='Send';
-
- let comments=document.createElement('div');
-
- function renderComments(){
-  comments.replaceChildren();
-  post.comments.forEach(message=>{
-   let p=document.createElement('p');
-   p.textContent='💬 '+message;
-   comments.appendChild(p);
+  const {data,error}=await db.auth.signUp({
+   email:$('email').value.trim(),
+   password:$('password').value
   });
+
+  if(error)throw error;
+
+  $('authStatus').textContent=data.session
+   ?'Konti yakozwe!'
+   :'Reba email yawe wemeze konti.';
+
+  await refreshUser();
+  if(user)await loadFeed();
+
+ }catch(error){
+  showError('authStatus',error);
+ }finally{
+  b.disabled=false;
  }
- renderComments();
+};
 
- send.onclick=async()=>{
-  let message=comment.value.trim();
-  if(!message)return;
-  post.comments.push(message);
-  try{
-   await savePost(post);
-   comment.value='';
-   renderComments();
-  }catch(e){
-   post.comments.pop();
-  }
- };
+$('login').onclick=async function(){
+ const b=this;
+ b.disabled=true;
 
- actions.append(like,send);
- card.append(name,text,media,actions,comment,comments);
- return card;
-}
+ try{
+  const {error}=await db.auth.signInWithPassword({
+   email:$('email').value.trim(),
+   password:$('password').value
+  });
+
+  if(error)throw error;
+
+  await refreshUser();
+  await loadFeed();
+  page('home');
+
+ }catch(error){
+  showError('authStatus',error);
+ }finally{
+  b.disabled=false;
+ }
+};
+
+$('logout').onclick=async function(){
+ try{
+  const {error}=await db.auth.signOut();
+  if(error)throw error;
+
+  await refreshUser();
+  await loadFeed();
+  page('home');
+
+ }catch(error){
+  status(error.message);
+ }
+};
 
 async function loadFeed(){
- urls.forEach(url=>URL.revokeObjectURL(url));
- urls=[];
- let posts=await getPosts();
- posts.sort((a,b)=>b.id-a.id);
- let feed=document.getElementById('feed');
+
+ const feed=$('feed');
+
+ const {data:posts,error}=await db
+ .from('posts')
+ .select('*')
+ .order('created_at',{ascending:false})
+ .limit(30);
+
+ if(error)throw error;
+
  feed.replaceChildren();
 
  if(!posts.length){
   feed.textContent='Nta posts zirimo.';
+  return;
  }
 
- posts.forEach(post=>feed.appendChild(createPost(post)));
+ const ids=posts.map(p=>p.id);
 
- document.getElementById('postCount').textContent=
-  'Posts: '+posts.filter(p=>p.username===username).length;
+ const [likesResult,commentsResult]=await Promise.all([
+  db.from('likes')
+   .select('id,post_id,user_id')
+   .in('post_id',ids),
+
+  db.from('comments')
+   .select('id,post_id,user_id,body,created_at')
+   .in('post_id',ids)
+   .order('created_at')
+ ]);
+
+ if(likesResult.error)throw likesResult.error;
+ if(commentsResult.error)throw commentsResult.error;
+
+ const likes=likesResult.data||[];
+ const comments=commentsResult.data||[];
+
+ for(const post of posts){
+
+  const card=element('article');
+  card.className='card';
+
+  const name=element('h3','👤 M.vibes User');
+  const caption=element('p',post.caption||'');
+
+  card.append(name,caption);
+
+  const video=post.media_type?.startsWith('video');
+
+  const media=element(video?'video':'img');
+  media.className='media';
+  media.src=post.media_url;
+
+  if(video){
+   media.controls=true;
+   media.playsInline=true;
+  }else{
+   media.alt='Ifoto ya post';
+  }
+
+  card.append(media);
+
+  const postLikes=likes.filter(
+   like=>like.post_id===post.id
+  );
+
+  const myLike=postLikes.find(
+   like=>like.user_id===user?.id
+  );
+
+  const actions=element('div');
+  actions.className='actions';
+
+  const likeButton=button(
+   (myLike?'💜 ':'❤️ ')+postLikes.length,
+   async function(){
+
+    if(!requireLogin())return;
+
+    this.disabled=true;
+
+    try{
+     let result;
+
+     if(myLike){
+      result=await db.from('likes')
+       .delete()
+       .eq('id',myLike.id)
+       .eq('user_id',user.id);
+     }else{
+      result=await db.from('likes')
+       .insert({
+        post_id:post.id,
+        user_id:user.id
+       });
+     }
+
+     if(result.error)throw result.error;
+     await loadFeed();
+
+    }catch(error){
+     status(error.message);
+    }finally{
+     this.disabled=false;
+    }
+   }
+  );
+
+  actions.append(likeButton);
+  card.append(actions);
+
+  const commentList=element('div');
+
+  comments.filter(c=>c.post_id===post.id)
+  .forEach(c=>{
+   commentList.append(
+    element('p','💬 '+c.body)
+   );
+  });
+
+  const input=element('input');
+  input.placeholder='Andika comment';
+
+  const send=button('Send',async function(){
+
+   if(!requireLogin())return;
+
+   const message=input.value.trim();
+   if(!message)return;
+
+   this.disabled=true;
+
+   try{
+    const {error}=await db.from('comments')
+    .insert({
+     post_id:post.id,
+     user_id:user.id,
+     body:message
+    });
+
+    if(error)throw error;
+    await loadFeed();
+
+   }catch(error){
+    status(error.message);
+   }finally{
+    this.disabled=false;
+   }
+  });
+
+  card.append(commentList,input,send);
+  feed.append(card);
+ }
 }
 
-document.getElementById('publish').onclick=publish;
+$('refresh').onclick=async()=>{
+ try{
+  await loadFeed();
+ }catch(error){
+  status(error.message);
+ }
+};
+
+$('publish').onclick=async function(){
+
+ if(!requireLogin())return;
+
+ const file=$('media').files[0];
+
+ if(!file){
+  $('uploadStatus').textContent=
+  'Hitamo ifoto cyangwa video.';
+  return;
+ }
+
+ if(!/^(image|video)\//.test(file.type)){
+  $('uploadStatus').textContent=
+  'Hitamo ifoto cyangwa video gusa.';
+  return;
+ }
+
+ this.disabled=true;
+
+ let uploadedPath=null;
+
+ try{
+  $('uploadStatus').textContent=
+  'Turimo kohereza...';
+
+  const extension=file.name
+   .split('.').pop()
+   .replace(/[^a-z0-9]/gi,'')
+   .slice(0,10)||'bin';
+
+  const randomId=crypto.randomUUID();
+
+  const path=
+   user.id+'/'+randomId+'.'+extension;
+
+  const storage=db.storage.from(BUCKET);
+
+  const upload=await storage.upload(
+   path,file,{
+    contentType:file.type
+   }
+  );
+
+  if(upload.error)throw upload.error;
+
+  uploadedPath=path;
+
+  const {data}=storage.getPublicUrl(path);
+
+  const result=await db.from('posts').insert({
+   user_id:user.id,
+   caption:$('caption').value.trim(),
+   media_url:data.publicUrl,
+   media_type:file.type
+  });
+
+  if(result.error)throw result.error;
+
+  $('media').value='';
+  $('caption').value='';
+  $('uploadStatus').textContent='Byakunze!';
+
+  uploadedPath=null;
+
+  try{
+   await loadFeed();
+   page('home');
+  }catch(feedError){
+   status('Post yabitswe, ariko Home yanze kuvugurura: '+feedError.message);
+  }
+
+ }catch(error){
+
+  let message=error.message||String(error);
+
+  if(uploadedPath){
+   try{
+    const cleanup=await db.storage
+    .from(BUCKET).remove([uploadedPath]);
+
+    if(cleanup.error){
+     message+=' (File ishobora kuba yasigaye muri Storage.)';
+    }
+   }catch(cleanupError){
+    message+=' (File ishobora kuba yasigaye muri Storage.)';
+   }
+  }
+
+  $('uploadStatus').textContent=message;
+
+ }finally{
+  this.disabled=false;
+ }
+};
 
 async function start(){
+
  try{
-  db=await openDB();
+  if(!window.supabase){
+   throw new Error(
+    'Supabase ntiyafungutse. Reba internet.'
+   );
+  }
+
+  db=window.supabase.createClient(
+   SUPABASE_URL,
+   SUPABASE_KEY
+  );
+
+  await refreshUser();
   await loadFeed();
- }catch(e){
-  document.getElementById('feed').textContent=
-   'Ububiko ntibwafungutse.';
+
+  status('🟢 M.vibes na Supabase birahujwe!');
+
+ }catch(error){
+  status('🔴 '+error.message);
  }
 }
 
 start();
+
 </script>
 </body>
 </html>
