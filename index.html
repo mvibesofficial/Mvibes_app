@@ -1,378 +1,3 @@
-<!DOCTYPE html>
-<html lang="rw">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>M.vibes</title>
-
-<style>
-*{box-sizing:border-box}
-body{
- margin:0;
- background:#101020;
- color:white;
- font-family:Arial,sans-serif;
-}
-header{
- background:#17172b;
- padding:18px;
- text-align:center;
- color:#a78bfa;
- font-size:27px;
- font-weight:bold;
- position:sticky;
- top:0;
- z-index:10;
-}
-nav{
- display:flex;
- justify-content:space-around;
- background:#202036;
- padding:15px 5px;
-}
-nav button{
- background:none;
- color:white;
- border:0;
- font-size:14px;
-}
-.container{
- padding:15px;
- max-width:600px;
- margin:auto;
-}
-.card{
- background:#22223a;
- padding:15px;
- border-radius:14px;
- margin:15px 0;
-}
-input,textarea{
- width:100%;
- padding:12px;
- margin:8px 0;
- border-radius:8px;
- border:0;
-}
-button{cursor:pointer}
-.upload{
- background:#8b5cf6;
- color:white;
- padding:13px;
- border:0;
- border-radius:9px;
- width:100%;
- font-size:16px;
-}
-.post-media{
- width:100%;
- max-height:450px;
- object-fit:contain;
- margin-top:12px;
- border-radius:10px;
-}
-.actions{
- display:flex;
- gap:12px;
- margin-top:15px;
-}
-.actions button{
- background:#343450;
- color:white;
- padding:10px;
- border:0;
- border-radius:8px;
-}
-.small{
- color:#aaa;
- font-size:13px;
-}
-footer{
- text-align:center;
- padding:25px;
- color:#aaa;
-}
-</style>
-</head>
-
-<body>
-
-<header>🚀 M.vibes</header>
-
-<nav>
-<button onclick="show('home')">🏠 Home</button>
-<button onclick="show('upload')">➕ Upload</button>
-<button onclick="show('community')">🔥 Community</button>
-<button onclick="show('profile')">👤 Profile</button>
-</nav>
-
-<div class="container">
-
-<section id="home">
-<div class="card">
-<h2>Welcome to M.vibes</h2>
-<p>Connect. Share. Enjoy.</p>
-<p>Your world. Your videos. Your vibes.</p>
-</div>
-
-<div id="feed"></div>
-</section>
-
-<section id="upload" hidden>
-<div class="card">
-<h2>📸 Share your moments</h2>
-
-<input id="username"
-placeholder="Izina ryawe">
-
-<input id="media"
-type="file"
-accept="image/*,video/*">
-
-<textarea id="caption"
-placeholder="Andika ubutumwa..."></textarea>
-
-<button class="upload"
-id="publishButton">
-Publish 🚀
-</button>
-
-<p id="status"></p>
-</div>
-</section>
-
-<section id="community" hidden>
-<div class="card">
-<h2>🔥 M.vibes Community</h2>
-<p>Murakaza neza!</p>
-<p>Sangira ibihangano byawe n'abandi.</p>
-</div>
-</section>
-
-<section id="profile" hidden>
-<div class="card">
-<h2>👤 My Profile</h2>
-<h3 id="profileName">M.vibes User</h3>
-<p id="postCount">Posts: 0</p>
-
-<input id="newName"
-placeholder="Izina rya profile">
-
-<button class="upload"
-onclick="saveProfile()">
-Bika izina
-</button>
-</div>
-</section>
-
-</div>
-
-<footer>
-© 2026 M.vibes
-</footer>
-
-<script>
-
-let db;
-let posts=[];
-let activeUrls=[];
-
-let username=
- localStorage.getItem("mvibes_name")
- || "M.vibes User";
-
-document.getElementById("username").value=username;
-document.getElementById("profileName").textContent=username;
-
-function show(id){
- document.querySelectorAll("section").forEach(section=>{
-  section.hidden=true;
- });
-
- document.getElementById(id).hidden=false;
-}
-
-function saveProfile(){
- const name=document.getElementById("newName").value.trim();
-
- if(!name){
-  alert("Andika izina.");
-  return;
- }
-
- username=name;
- localStorage.setItem("mvibes_name",name);
-
- document.getElementById("profileName").textContent=name;
- document.getElementById("username").value=name;
-
- alert("Izina ryabitswe!");
-}
-
-function openDatabase(){
- return new Promise((resolve,reject)=>{
-
-  const request=indexedDB.open("MvibesDB",1);
-
-  request.onupgradeneeded=function(){
-   const database=request.result;
-
-   if(!database.objectStoreNames.contains("posts")){
-    database.createObjectStore("posts",{keyPath:"id"});
-   }
-  };
-
-  request.onsuccess=()=>{
-   resolve(request.result);
-  };
-
-  request.onerror=()=>{
-   reject(request.error);
-  };
-
- });
-}
-
-function savePost(post){
- return new Promise((resolve,reject)=>{
-
-  const transaction=db.transaction("posts","readwrite");
-
-  transaction.objectStore("posts").put(post);
-
-  transaction.oncomplete=()=>resolve();
-  transaction.onerror=()=>reject(transaction.error);
-
- });
-}
-
-function getPosts(){
- return new Promise((resolve,reject)=>{
-
-  const transaction=db.transaction("posts","readonly");
-
-  const request=
-   transaction.objectStore("posts").getAll();
-
-  request.onsuccess=()=>resolve(request.result);
-  request.onerror=()=>reject(request.error);
-
- });
-}
-
-async function publish(){
-
- const file=document.getElementById("media").files[0];
-
- const caption=
-  document.getElementById("caption").value.trim();
-
- const name=
-  document.getElementById("username").value.trim()
-  || username;
-
- const status=document.getElementById("status");
-
- if(!file){
-  alert("Hitamo ifoto cyangwa video!");
-  return;
- }
-
- const button=document.getElementById("publishButton");
- button.disabled=true;
- status.textContent="Turimo kubika...";
-
- const post={
-  id:Date.now(),
-  username:name,
-  caption:caption,
-  media:file,
-  type:file.type,
-  likes:0,
-  liked:false,
-  comments:[],
-  createdAt:new Date().toISOString()
- };
-
- try{
-
-  await savePost(post);
-
-  document.getElementById("media").value="";
-  document.getElementById("caption").value="";
-
-  status.textContent="Byakunze!";
-
-  await loadFeed();
-
-  show("home");
-
- }catch(error){
-
-  status.textContent="Kubika byanze. Ongera ugerageze.";
-  console.error(error);
-
- }finally{
-
-  button.disabled=false;
-
- }
-
-}
-
-function createPost(post){
-
- const card=document.createElement("div");
- card.className="card";
-
- const name=document.createElement("h3");
- name.textContent="👤 "+post.username;
-
- const caption=document.createElement("p");
- caption.textContent=post.caption;
-
- const date=document.createElement("p");
- date.className="small";
- date.textContent=
-  new Date(post.createdAt).toLocaleString();
-
- const isVideo=post.type.startsWith("video/");
-
- const media=document.createElement(
-  isVideo?"video":"img"
- );
-
- const url=URL.createObjectURL(post.media);
- activeUrls.push(url);
-
- media.src=url;
- media.className="post-media";
-
- if(isVideo){
-  media.controls=true;
-  media.playsInline=true;
- }
-
- const actions=document.createElement("div");
- actions.className="actions";
-
- const like=document.createElement("button");
-
- function updateLike(){
-  like.textContent=
-   (post.liked?"💜 ":"❤️ ")+post.likes+" Likes";
- }
-
- updateLike();
-
- like.onclick=async function(){
-
-  const oldLiked=post.liked;
-  const oldLikes=post.likes;
-
-  post.liked=!post.liked;
-  post.likes+=post.liked?1:-1;
-
   updateLike();
 
   try{
@@ -387,9 +12,11 @@ function createPost(post){
  };
 
  const comment=document.createElement("input");
+
  comment.placeholder="Andika comment...";
 
  const send=document.createElement("button");
+
  send.textContent="Send 💬";
 
  const commentList=document.createElement("div");
@@ -401,6 +28,7 @@ function createPost(post){
   post.comments.forEach(message=>{
 
    const p=document.createElement("p");
+
    p.textContent="💬 "+message;
 
    commentList.appendChild(p);
@@ -424,11 +52,13 @@ function createPost(post){
    await savePost(post);
 
    comment.value="";
+
    renderComments();
 
   }catch(error){
 
    post.comments.pop();
+
    alert("Comment ntiyabitswe.");
 
   }
@@ -456,7 +86,9 @@ async function loadFeed(){
  const feed=document.getElementById("feed");
 
  activeUrls.forEach(url=>{
+
   URL.revokeObjectURL(url);
+
  });
 
  activeUrls=[];
@@ -470,7 +102,9 @@ async function loadFeed(){
  if(posts.length===0){
 
   const empty=document.createElement("p");
+
   empty.className="small";
+
   empty.textContent="Nta posts zirimo.";
 
   feed.appendChild(empty);
@@ -478,30 +112,36 @@ async function loadFeed(){
  }
 
  posts.forEach(post=>{
+
   feed.appendChild(createPost(post));
+
  });
 
  document.getElementById("postCount").textContent=
-  "Posts: "+posts.filter(
-   post=>post.username===username
-  ).length;
+
+ "Posts: "+posts.filter(
+  post=>post.username===username
+ ).length;
 
 }
 
 document.getElementById("publishButton")
- .addEventListener("click",publish);
+
+.addEventListener("click",publish);
 
 async function start(){
 
  try{
 
   db=await openDatabase();
+
   await loadFeed();
 
  }catch(error){
 
   document.getElementById("status").textContent=
-   "Ububiko ntibwafungutse.";
+
+  "Ububiko ntibwafungutse.";
 
   console.error(error);
 
@@ -512,5 +152,7 @@ async function start(){
 start();
 
 </script>
+
 </body>
+
 </html>
