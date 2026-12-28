@@ -1,158 +1,263 @@
-  updateLike();
+<!DOCTYPE html>
+<html lang="rw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M.vibes</title>
+<style>
+body{margin:0;background:#101020;color:white;font-family:Arial}
+header{text-align:center;padding:20px;color:#a78bfa;font-size:28px}
+nav{display:flex;justify-content:space-around;background:#202036;padding:15px}
+button{cursor:pointer;border:0;border-radius:8px;padding:10px}
+nav button{background:none;color:white}
+main{max-width:600px;margin:auto;padding:15px}
+.card{background:#22223a;padding:15px;border-radius:14px;margin-bottom:15px}
+input,textarea{width:100%;box-sizing:border-box;padding:12px;margin:8px 0}
+.primary{background:#8b5cf6;color:white;width:100%}
+.media{width:100%;max-height:450px;object-fit:contain}
+.actions{display:flex;gap:10px;margin-top:12px}
+</style>
+</head>
+<body>
 
-  try{
-   await savePost(post);
-  }catch(error){
-   post.liked=oldLiked;
-   post.likes=oldLikes;
-   updateLike();
-   alert("Like ntiyabitswe.");
-  }
+<header>🚀 M.vibes</header>
+<nav>
+<button onclick="show('home')">🏠 Home</button>
+<button onclick="show('upload')">➕ Upload</button>
+<button onclick="show('community')">🔥 Community</button>
+<button onclick="show('profile')">👤 Profile</button>
+</nav>
 
+<main>
+<section id="home">
+<div class="card">
+<h2>Welcome to M.vibes</h2>
+<p>Connect. Share. Enjoy.</p>
+</div>
+<div id="feed"></div>
+</section>
+
+<section id="upload" hidden>
+<div class="card">
+<h2>Shyiraho ifoto cyangwa video</h2>
+<input id="username" placeholder="Izina ryawe">
+<input id="media" type="file" accept="image/*,video/*">
+<textarea id="caption" placeholder="Andika ubutumwa"></textarea>
+<button id="publish" class="primary">Publish 🚀</button>
+<p id="status"></p>
+</div>
+</section>
+
+<section id="community" hidden>
+<div class="card">
+<h2>🔥 Community</h2>
+<p>Sangira ibihangano byawe n'abandi.</p>
+</div>
+</section>
+
+<section id="profile" hidden>
+<div class="card">
+<h2>👤 Profile</h2>
+<p id="profileName"></p>
+<p id="postCount"></p>
+<input id="newName" placeholder="Izina rya profile">
+<button class="primary" onclick="saveProfile()">Bika izina</button>
+</div>
+</section>
+</main>
+
+<script>
+let db;
+let urls=[];
+let username=localStorage.getItem('mvibes_name')||'M.vibes User';
+
+document.getElementById('username').value=username;
+document.getElementById('profileName').textContent=username;
+
+function show(id){
+ document.querySelectorAll('section').forEach(s=>s.hidden=true);
+ document.getElementById(id).hidden=false;
+}
+
+function saveProfile(){
+ let name=document.getElementById('newName').value.trim();
+ if(!name)return alert('Andika izina.');
+ username=name;
+ localStorage.setItem('mvibes_name',name);
+ document.getElementById('profileName').textContent=name;
+ document.getElementById('username').value=name;
+ loadFeed();
+}
+
+function openDB(){
+ return new Promise((resolve,reject)=>{
+  let req=indexedDB.open('MvibesDB',1);
+  req.onupgradeneeded=()=>{
+   if(!req.result.objectStoreNames.contains('posts')){
+    req.result.createObjectStore('posts',{keyPath:'id'});
+   }
+  };
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error);
+ });
+}
+
+function savePost(post){
+ return new Promise((resolve,reject)=>{
+  let tx=db.transaction('posts','readwrite');
+  tx.objectStore('posts').put(post);
+  tx.oncomplete=()=>resolve();
+  tx.onerror=()=>reject(tx.error);
+ });
+}
+
+function getPosts(){
+ return new Promise((resolve,reject)=>{
+  let tx=db.transaction('posts','readonly');
+  let req=tx.objectStore('posts').getAll();
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error);
+ });
+}
+
+async function publish(){
+ let file=document.getElementById('media').files[0];
+ if(!file)return alert('Hitamo ifoto cyangwa video.');
+
+ let post={
+  id:Date.now(),
+  username:document.getElementById('username').value.trim()||username,
+  caption:document.getElementById('caption').value,
+  media:file,
+  type:file.type,
+  likes:0,
+  liked:false,
+  comments:[]
  };
 
- const comment=document.createElement("input");
+ try{
+  await savePost(post);
+  document.getElementById('media').value='';
+  document.getElementById('caption').value='';
+  await loadFeed();
+  show('home');
+ }catch(e){
+  document.getElementById('status').textContent='Kubika byanze.';
+ }
+}
 
- comment.placeholder="Andika comment...";
+function createPost(post){
+ let card=document.createElement('div');
+ card.className='card';
 
- const send=document.createElement("button");
+ let name=document.createElement('h3');
+ name.textContent=post.username;
 
- send.textContent="Send 💬";
+ let text=document.createElement('p');
+ text.textContent=post.caption;
 
- const commentList=document.createElement("div");
-
- function renderComments(){
-
-  commentList.replaceChildren();
-
-  post.comments.forEach(message=>{
-
-   const p=document.createElement("p");
-
-   p.textContent="💬 "+message;
-
-   commentList.appendChild(p);
-
-  });
-
+ let media=document.createElement(
+  post.type.startsWith('video/')?'video':'img'
+ );
+ let url=URL.createObjectURL(post.media);
+ urls.push(url);
+ media.src=url;
+ media.className='media';
+ if(post.type.startsWith('video/')){
+  media.controls=true;
+  media.playsInline=true;
  }
 
+ let actions=document.createElement('div');
+ actions.className='actions';
+
+ let like=document.createElement('button');
+ function updateLike(){
+  like.textContent=(post.liked?'💜 ':'❤️ ')+post.likes;
+ }
+ updateLike();
+
+ like.onclick=async()=>{
+  let oldLikes=post.likes;
+  let oldLiked=post.liked;
+  post.liked=!post.liked;
+  post.likes+=post.liked?1:-1;
+  updateLike();
+  try{await savePost(post);}
+  catch(e){
+   post.likes=oldLikes;
+   post.liked=oldLiked;
+   updateLike();
+  }
+ };
+
+ let comment=document.createElement('input');
+ comment.placeholder='Andika comment';
+
+ let send=document.createElement('button');
+ send.textContent='Send';
+
+ let comments=document.createElement('div');
+
+ function renderComments(){
+  comments.replaceChildren();
+  post.comments.forEach(message=>{
+   let p=document.createElement('p');
+   p.textContent='💬 '+message;
+   comments.appendChild(p);
+  });
+ }
  renderComments();
 
- send.onclick=async function(){
-
-  const message=comment.value.trim();
-
+ send.onclick=async()=>{
+  let message=comment.value.trim();
   if(!message)return;
-
   post.comments.push(message);
-
   try{
-
    await savePost(post);
-
-   comment.value="";
-
+   comment.value='';
    renderComments();
-
-  }catch(error){
-
+  }catch(e){
    post.comments.pop();
-
-   alert("Comment ntiyabitswe.");
-
   }
-
  };
 
  actions.append(like,send);
-
- card.append(
-  name,
-  date,
-  caption,
-  media,
-  actions,
-  comment,
-  commentList
- );
-
+ card.append(name,text,media,actions,comment,comments);
  return card;
-
 }
 
 async function loadFeed(){
-
- const feed=document.getElementById("feed");
-
- activeUrls.forEach(url=>{
-
-  URL.revokeObjectURL(url);
-
- });
-
- activeUrls=[];
-
- posts=await getPosts();
-
+ urls.forEach(url=>URL.revokeObjectURL(url));
+ urls=[];
+ let posts=await getPosts();
  posts.sort((a,b)=>b.id-a.id);
-
+ let feed=document.getElementById('feed');
  feed.replaceChildren();
 
- if(posts.length===0){
-
-  const empty=document.createElement("p");
-
-  empty.className="small";
-
-  empty.textContent="Nta posts zirimo.";
-
-  feed.appendChild(empty);
-
+ if(!posts.length){
+  feed.textContent='Nta posts zirimo.';
  }
 
- posts.forEach(post=>{
+ posts.forEach(post=>feed.appendChild(createPost(post)));
 
-  feed.appendChild(createPost(post));
-
- });
-
- document.getElementById("postCount").textContent=
-
- "Posts: "+posts.filter(
-  post=>post.username===username
- ).length;
-
+ document.getElementById('postCount').textContent=
+  'Posts: '+posts.filter(p=>p.username===username).length;
 }
 
-document.getElementById("publishButton")
-
-.addEventListener("click",publish);
+document.getElementById('publish').onclick=publish;
 
 async function start(){
-
  try{
-
-  db=await openDatabase();
-
+  db=await openDB();
   await loadFeed();
-
- }catch(error){
-
-  document.getElementById("status").textContent=
-
-  "Ububiko ntibwafungutse.";
-
-  console.error(error);
-
+ }catch(e){
+  document.getElementById('feed').textContent=
+   'Ububiko ntibwafungutse.';
  }
-
 }
 
 start();
-
 </script>
-
 </body>
-
 </html>
